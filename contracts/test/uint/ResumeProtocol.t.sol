@@ -2,18 +2,18 @@
 pragma solidity ^0.8.20;
 
 import {Test} from "forge-std/Test.sol";
-import {ResumeProtocol} from "../src/ResumeProtocol.sol";
+import {ResumeProtocol} from "../../src/ResumeProtocol.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
 contract ResumeProtocolTest is Test {
     ResumeProtocol public protocol;
     
-    address public admin = address(this);
-    address public alice = address(0x1);
-    address public bob = address(0x2);
-    address public carol = address(0x3);
-    address public oracleUser = address(0x4);
+    address public admin = makeAddr("admin");
+    address public alice = makeAddr("alice");
+    address public bob = makeAddr("bob");
+    address public carol = makeAddr("carol");
+    address public oracleUser = makeAddr("oracleUser");
 
     // Replicate Enum for testing
     enum Status { Pending, Active }
@@ -43,7 +43,8 @@ contract ResumeProtocolTest is Test {
         // Deploy
         protocol = new ResumeProtocol();
         
-        // Grant Oracle Role
+        // Grant Roles
+        protocol.grantRole(protocol.DEFAULT_ADMIN_ROLE(), admin);
         protocol.grantRole(protocol.ORACLE_ROLE(), oracleUser);
         
         // Label addresses
