@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+
+/**
+ * @title ResumeProtocol
+ * @author BinnaDev
+ * @notice A decentralized registry for peer-to-peer professional endorsements.
+ * @dev Implements strict Soulbound logic, revocation, and gas optimization.
+ */
+contract ResumeProtocol is ERC721, AccessControl {
+    using Strings for uint256;
+
+    uint256 private _nextTokenId;
+
+    // --- State & Storage Optimization ---
+    
+    struct Endorsement {
+        address issuer;      // 20 bytes
+        uint64 timestamp;    // 8 bytes (Sufficient until year 584 billion)
+        address recipient;   // 20 bytes
+        string skill;        
+        string dataURI;      
+    }
+
+    // Map TokenID to Endorsement Details
+    mapping(uint256 => Endorsement) public endorsements;
+
+    // Optional: Trusted Oracles (e.g. Coinbase KYC, GitHub Verification Bot)
+    bytes32 public constant ORACLE_ROLE = keccak256("ORACLE_ROLE");
+
+    // --- Events (Indexed for The Graph) ---
+    event EndorsementMinted(
+        uint256 indexed tokenId, 
+        address indexed issuer, 
+        address indexed recipient, 
+        string skill
+    );
+    
+    event EndorsementRevoked(
+        uint256 indexed tokenId,
+        address indexed issuer,
+        address indexed recipient
+    );
+
+    // --- Custom Errors (Gas Efficiency) ---
+    error SoulboundNonTransferable();
+    error SoulboundNoApprovals();
+    error SelfEndorsementNotAllowed();
+    error EmptyInputs();
+    error NotEndorsementIssuer();
+    error InvalidRecipient();
+
+    constructor() ERC721("Base Resume Protocol", "BRP") {
+        _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        _nextTokenId = 1; // Start at 1
+    }
+
+    // --- Core Logic ---
+
+    /**
+     * @notice Peer-to-Peer Endorsement.
+     * @dev Any user can call this to endorse another user.
+     */
+    function endorsePeer(address to, string calldata skill, string calldata dataURI) external {
+        _mintEndorsement(msg.sender, to, skill, dataURI);
+    }
+
+    /**
+     * @notice Batch Endorsement.
+     * @dev Saves gas when endorsing multiple skills or users.
+     */
+    function batchEndorsePeer(address[] calldata recipients, string[] calldata skills, string[] calldata dataURIs) external {
+        if (recipients.length != skills.length || skills.length != dataURIs.length) revert EmptyInputs();
+        
+        for (uint256 i = 0; i < recipients.length; i++) {
+            _mintEndorsement(msg.sender, recipients[i], skills[i], dataURIs[i]);
+        }
+    }
+
+    /**
+     * @notice Oracle Endorsement.
+     * @dev Callable only by ORACLE_ROLE.
+     */
+    function endorseOracle(address to, string calldata skill, string calldata dataURI) external onlyRole(ORACLE_ROLE) {
+        _mintEndorsement(msg.sender, to, skill, dataURI);
+    }
+
+    function _mintEndorsement(address issuer, address to, string calldata skill, string calldata dataURI) internal {
+        if (to == issuer) revert SelfEndorsementNotAllowed();
+        if (to == address(0)) revert InvalidRecipient();
+        if (bytes(skill).length == 0 || bytes(dataURI).length == 0) revert EmptyInputs();
+
+        uint256 newTokenId = _nextTokenId++;
+
+        // Mint SBT to the RECIPIENT
+        _safeMint(to, newTokenId);
+
+        // Store verification data
+        endorsements[newTokenId] = Endorsement({
+            issuer: issuer,
+            recipient: to,
+            timestamp: uint64(block.timestamp),
+            skill: skill,
+            dataURI: dataURI
+        });
+
+        emit EndorsementMinted(newTokenId, issuer, to, skill);
+    }
+
+    /**
+     * @notice Revoke an endorsement.
+     * @dev Only the original issuer can revoke their endorsement.
+     */
+    function revokeEndorsement(uint256 tokenId) external {
+        Endorsement memory endorsement = endorsements[tokenId];
+        
+        // Only the issuer can revoke
+        if (msg.sender != endorsement.issuer) revert NotEndorsementIssuer();
+        
+        // Burn the token
+        _burn(tokenId);
+        
+        // Clear storage
+        delete endorsements[tokenId];
+        
+        emit EndorsementRevoked(tokenId, msg.sender, endorsement.recipient);
+    }
+
+    // --- Strict Soulbound Enforcement ---
+    
+    /**
+     * @dev Blocks transfers, but allows Minting (from=0) and Burning (to=0).
+     */
+    function _update(address to, uint256 tokenId, address auth) internal override returns (address) {
+        address from = _ownerOf(tokenId);
+        if (from != address(0) && to != address(0)) {
+            revert SoulboundNonTransferable();
+        }
+        return super._update(to, tokenId, auth);
+    }
+
+    /**
+     * @dev Disable approvals to prevent confusion/abuse.
+     */
+    function approve(address, uint256) public virtual override {
+        revert SoulboundNoApprovals();
+    }
+
+    /**
+     * @dev Disable approval for all.
+     */
+    function setApprovalForAll(address, bool) public virtual override {
+        revert SoulboundNoApprovals();
+    }
+
+    // --- Metadata ---
+
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        _requireOwned(tokenId);
+        return endorsements[tokenId].dataURI;
+    }
+
+    function supportsInterface(bytes4 interfaceId) public view override(ERC721, AccessControl) returns (bool) {
+        return super.supportsInterface(interfaceId);
+    }
+}
