@@ -15,10 +15,7 @@ contract ResumeProtocol is ERC721, AccessControl {
     // Types        //
     ///////////////////
     // Status of an endorsement
-    enum Status {
-        Pending,
-        Active
-    }
+    enum Status { Pending, Active }
 
     // Endorsement Data Structure
     struct Endorsement {
@@ -193,7 +190,11 @@ contract ResumeProtocol is ERC721, AccessControl {
         // Calculate Skill ID for indexing (Keccak-256)
         // DEVELOPER NOTE: Frontends MUST normalize (lowercase, trim) input strings before calling this
         // to ensure 'Solidity' and 'solidity' map to the same ID.
-        bytes32 skillId = keccak256(bytes(skill));
+        bytes32 skillId;
+        bytes memory skillBytes = bytes(skill);
+        assembly {
+            skillId := keccak256(add(skillBytes, 32), mload(skillBytes))
+        }
 
         // Mint SBT to the RECIPIENT
         _safeMint(to, newTokenId);
