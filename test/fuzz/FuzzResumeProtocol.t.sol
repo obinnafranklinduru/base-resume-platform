@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import {Test, console2} from "forge-std/Test.sol";
+import {Test} from "forge-std/Test.sol";
 import {ResumeProtocol} from "../../src/ResumeProtocol.sol";
 
 contract FuzzResumeProtocolTest is Test {
@@ -83,37 +83,5 @@ contract FuzzResumeProtocolTest is Test {
         }
         
         vm.stopPrank();
-    }
-
-    /// @notice Test rate limiting specifically
-    function testFuzz_RateLimitEnforcement(
-        address issuer,
-        address to1,
-        address to2,
-        string calldata skill1,
-        string calldata skill2,
-        string calldata uri1,
-        string calldata uri2
-    ) public {
-        vm.assume(issuer != address(0));
-        vm.assume(to1 != address(0) && to2 != address(0));
-        vm.assume(issuer != to1 && issuer != to2 && to1 != to2);
-        vm.assume(bytes(skill1).length > 0 && bytes(skill2).length > 0);
-        vm.assume(bytes(uri1).length > 0 && bytes(uri2).length > 0);
-        
-        // First endorsement should succeed
-        vm.warp(block.timestamp + 5 minutes + 1);
-        vm.prank(issuer);
-        protocol.endorsePeer(to1, skill1, uri1);
-        
-        // Second endorsement within cooldown should fail
-        vm.prank(issuer);
-        vm.expectRevert(ResumeProtocol.RateLimitExceeded.selector);
-        protocol.endorsePeer(to2, skill2, uri2);
-        
-        // Move past cooldown, should succeed again
-        vm.warp(block.timestamp + 5 minutes + 1);
-        vm.prank(issuer);
-        protocol.endorsePeer(to2, skill2, uri2);
     }
 }

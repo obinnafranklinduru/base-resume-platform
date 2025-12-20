@@ -1,7 +1,3 @@
-########################################
-# Monad Foundry Starter Kit Makefile
-########################################
-
 # Load environment variables from .env file (RPC URLs, PRIVATE_KEY, etc.)
 -include .env
 
@@ -68,10 +64,10 @@ format:
 fuzz:
 	forge test --fuzz-runs 10000
 
-# Run static analysis (Change contract name as needed)
+# Run static analysis tools
 audit:
-	forge inspect MonadGreeter storage-layout
-	forge inspect MonadGreeter abi
+	forge inspect ResumeProtocol storage-layout
+	forge inspect ResumeProtocol abi
 
 
 ########################################
@@ -84,27 +80,27 @@ anvil:
 
 # Deploy to local Anvil
 deploy-anvil:
-	@forge script script/Deploy.s.sol:DeployMonadGreeter \
+	@forge script script/DeployResumeProtocol.s.sol \
 		--rpc-url $(ANVIL_RPC) \
 		--broadcast \
 		--private-key $(DEFAULT_ANVIL_PRIVATE_KEY) \
 		-vvvv
 
-# Deploy to Monad Testnet
+# Deploy to Base Testnet (base-sepolia)
 deploy-testnet:
-	@echo "Deploying to Monad Testnet..."
-	@forge script script/Deploy.s.sol:DeployMonadGreeter \
-		--rpc-url $(MONAD_TESTNET_RPC) \
-		--private-key $(MONAD_TESTNET_PRIVATE_KEY) \
+	@echo "Deploying to Base Testnet..."
+	@forge script script/DeployResumeProtocol.s.sol \
+		--rpc-url $(BASE_TESTNET_RPC) \
+		--private-key $(BASE_TESTNET_PRIVATE_KEY) \
 		--broadcast \
 		-vvvv
 
-# Deploy to Monad Mainnet
+# Deploy to Base Mainnet
 deploy-mainnet:
-	@echo "Deploying to Monad Mainnet..."
-	@forge script script/Deploy.s.sol:DeployMonadGreeter \
-		--rpc-url $(MONAD_MAINNET_RPC) \
-		--private-key $(MONAD_MAINNET_PRIVATE_KEY) \
+	@echo "Deploying to Base Mainnet..."
+	@forge script script/DeployResumeProtocol.s.sol \
+		--rpc-url $(BASE_MAINNET_RPC) \
+		--private-key $(BASE_MAINNET_PRIVATE_KEY) \
 		--broadcast \
 		-vvvv
 
@@ -112,26 +108,26 @@ deploy-mainnet:
 # Verification Commands
 ########################################
 
-## Verify & publish contract on Monad testnet via Sourcify
-verify-testnet:
+## Verify & publish contract on Base testnet via Sourcify
+verify-testnet-sourcify:
 	@forge verify-contract \
-		--rpc-url $(MONAD_TESTNET_RPC) \
+		--rpc-url $(BASE_TESTNET_RPC) \
 		--verifier sourcify \
-		--verifier-url 'https://sourcify-api-monad.blockvision.org/api' \
+		--verifier-url 'https://sourcify-api-base.blockvision.org/api' \
 		--chain-id 10143 \
-		$(DEPLOYED_ADDRESS_MONAD_TESTNET) \
-		script/Deploy.s.sol:DeployMonadGreeter
+		$(DEPLOYED_ADDRESS_BASE_TESTNET) \
+		script/DeployResumeProtocol.s.sol
 
-
-## Verify & publish contract on Monad mainnet via Sourcify
-verify-mainnet:
+## Verify & publish contract on Base mainnet via Sourcify
+verify-mainnet-sourcify:
 	@forge verify-contract \
-		--rpc-url $(MONAD_MAINNET_RPC) \
+		--rpc-url $(BASE_MAINNET_RPC) \
 		--verifier sourcify \
-		--verifier-url 'https://sourcify-api-monad.blockvision.org/api' \
+		--verifier-url 'https://sourcify-api-base.blockvision.org/api' \
 		--chain-id 143 \
-		${DEPLOYED_ADDRESS_MONAD_MAINNET} \
-		script/Deploy.s.sol:DeployMonadGreeter
+		$(DEPLOYED_ADDRESS_BASE_MAINNET) \
+		script/DeployResumeProtocol.s.sol
+
 
 
 ########################################
