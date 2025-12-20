@@ -46,7 +46,7 @@ config:
 
 # Run full test suite
 test:
-	forge test
+	forge test -vvv
 
 # Run tests with gas usage reporting
 test-gas:
