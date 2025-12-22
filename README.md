@@ -1,66 +1,139 @@
-## Foundry
+# Resume Protocol
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+> "Trust is fragile. Verification is robust."
 
-Foundry consists of:
+## Overview
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+Resume Protocol is a decentralized registry for peer-to-peer professional endorsements. It utilizes Soulbound Tokens (SBTs) to create a verifiable, non-transferable layer of professional reputation on the Ethereum blockchain (specifically designed for Base L2).
 
-## Documentation
+Unlike traditional resumes where claims are self-reported and unverified, the Resume Protocol ensures that every skill on a user's profile is cryptographically signed by a peer, an employer, or an educational institution.
 
-https://book.getfoundry.sh/
+## Core Philosophy
 
-## Usage
+This protocol was engineered with three core values:
 
-### Build
+1. **Permanence**: Reputation is owned by the user, not a centralized server (LinkedIn/Upwork).
+2. **Consent**: Endorsements are not automatic; they respect a "Pending" state until accepted by the recipient.
+3. **Reliability**: Anti-spam mechanisms (Rate Limiting) are baked into the smart contract logic to preserve the signal-to-noise ratio.
 
-```shell
-$ forge build
+## Architecture
+
+The system is built on the ERC-721 standard, modified to be "Soulbound" (non-transferable).
+
+### The Endorsement Lifecycle
+
+```mermaid
+graph LR
+    A[Issuer] -- "endorsePeer()" --> B((Pending State))
+    B -- "acceptEndorsement()" --> C{Active SBT}
+    B -- "rejectEndorsement()" --> D[Burned]
+    C -- "revokeEndorsement()" --> E[Revoked]
 ```
 
-### Test
+### Key Contracts
 
-```shell
-$ forge test
+| Contract              | Description                                                                  |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `ResumeProtocol.sol`  | The core logic handling minting, state transitions, and SBT enforcement.     |
+| `IResumeProtocol.sol` | Interface definition for external integrations (like the Resume Integrator). |
+
+## Technical Implementation
+
+### Anti-Spam (Rate Limiting)
+
+To prevent reputation flooding, the protocol enforces a cooldown period between endorsements issued by the same address.
+
+```solidity
+if (block.timestamp < lastEndorsementTimestamp[msg.sender] + RATE_LIMIT_COOLDOWN) {
+    revert RateLimitExceeded();
+}
 ```
 
-### Format
+### Soulbound Logic
 
-```shell
-$ forge fmt
+We override the standard ERC-721 `_update` (or `transferFrom`) logic to strictly forbid token transfers. Once a reputation token lands in a wallet, it cannot be sold or moved.
+
+## Development & Usage
+
+This project uses Foundry as the development framework. To streamline workflows and ensure consistency, we rely on a robust Makefile.
+
+### Prerequisites
+
+- **Rust**
+- **Foundry**
+- **make** (Standard on Linux/macOS; use WSL for Windows)
+
+### 1. Build
+
+Compile the smart contracts and generate artifacts.
+
+```bash
+make build
 ```
 
-### Gas Snapshots
+### 2. Test (Rigorous Engineering)
 
-```shell
-$ forge snapshot
+We rely on unit tests, fuzzing, and invariant testing to ensure protocol security.
+
+**Run Full Test Suite:**
+
+```bash
+make test
 ```
 
-### Anvil
+**Run Fuzz Tests:**
+(Simulates 10,000 random inputs to find edge cases)
 
-```shell
-$ anvil
+```bash
+make fuzz
 ```
 
-### Deploy
+**View Gas Reports:**
 
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
+```bash
+make test-gas
 ```
 
-### Cast
+### 3. Deploy
 
-```shell
-$ cast <subcommand>
+We utilize `make` commands to handle the complexity of deployment scripts and flag management.
+
+**Local Development (Anvil):**
+
+```bash
+# Terminal 1: Start the node
+make anvil
+
+# Terminal 2: Deploy contract
+make deploy-anvil
 ```
 
-### Help
+**Base Testnet (Sepolia):**
 
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
+```bash
+make deploy-testnet
 ```
+
+_Note: Ensure your `.env` file contains `BASE_TESTNET_RPC` and `BASE_TESTNET_PRIVATE_KEY`._
+
+### 4. Utilities
+
+Format code, update dependencies, or view configuration.
+
+```bash
+make help
+```
+
+## Verification
+
+The contract is designed to be easily indexed. All state changes emit indexed events:
+
+- `EndorsementMinted`
+- `EndorsementAccepted`
+- `EndorsementRevoked`
+
+Developers should refer to the **[Resume Integrator](https://github.com/obinnafranklinduru/resume-integrator)** repository for a reference implementation of a client-side indexer.
+
+## License
+
+Distributed under the MIT License.
